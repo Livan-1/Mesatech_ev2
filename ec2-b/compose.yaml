@@ -1,14 +1,24 @@
-# EC2 B: ms-solicitudes (consumidor)
+# EC2 B: ms-solicitudes (consumidor RabbitMQ, productor y consumidor Kafka de solicitudes)
 name: mesatech-b
 
 services:
   ms-solicitudes:
     build: ./ms-solicitudes
-    image: mesatech/ms-solicitudes:ep2
+    image: mesatech/ms-solicitudes:ep3
     container_name: ms-solicitudes
     restart: unless-stopped
     env_file: solicitudes.env
+    environment:
+      # Prueba de consumer lag: KAFKA_CONCURRENCIA_CREADA=1 KAFKA_DEMORA_CREADA_MS=200 docker compose up -d
+      KAFKA_CONCURRENCIA_CREADA: ${KAFKA_CONCURRENCIA_CREADA:-3}
+      KAFKA_CONCURRENCIA_ESTADO: ${KAFKA_CONCURRENCIA_ESTADO:-3}
+      KAFKA_DEMORA_CREADA_MS: ${KAFKA_DEMORA_CREADA_MS:-0}
     ports:
       # Lo llama el BFF desde EC2 A (security group: 8081 solo desde sg_ec2_a)
       - "8081:8081"
-    mem_limit: 700m
+    volumes:
+      - logs_solicitudes:/app/logs
+    mem_limit: 750m
+
+volumes:
+  logs_solicitudes:

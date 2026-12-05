@@ -19,3 +19,19 @@ CREATE TABLE IF NOT EXISTS catalogo (
 
 SHOW GRANTS FOR 'app_catalogo'@'%';
 SHOW TABLES;
+
+-- ===== EP3 · Resultado de la regla de renombre de prioridad (consumidor Kafka de ms-catalogo) =====
+-- Hibernate tambien la crea con ddl-auto=update; se deja el script para documentar el modelo.
+CREATE TABLE IF NOT EXISTS revision_prioridad (
+  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+  event_id        VARCHAR(36) NOT NULL,
+  prioridad_id    BIGINT      NOT NULL,
+  nombre_anterior VARCHAR(50) NOT NULL,
+  nombre_nuevo    VARCHAR(50) NOT NULL,
+  resultado       VARCHAR(30) NOT NULL,   -- REQUIERE_REVISION | CORRECCION_FORMATO
+  ocurrido_en     DATETIME(6) NOT NULL,
+  procesado_en    DATETIME(6) NOT NULL,
+  particion       INT         NOT NULL,
+  offset_kafka    BIGINT      NOT NULL,
+  CONSTRAINT uk_revision_prioridad_event UNIQUE (event_id)
+);

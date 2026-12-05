@@ -1,0 +1,20 @@
+# EC2 C: RabbitMQ (instalado desde cero con Docker Compose, igual que en la EP2)
+name: rabbitmq
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    container_name: mesatech-rabbitmq
+    hostname: mesatech-rabbit
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_ADMIN_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASS}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+volumes:
+  rabbitmq_data:

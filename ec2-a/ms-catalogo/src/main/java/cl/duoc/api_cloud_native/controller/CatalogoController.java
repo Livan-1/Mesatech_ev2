@@ -2,14 +2,20 @@ package cl.duoc.api_cloud_native.controller;
 
 import cl.duoc.api_cloud_native.Repository.ItemCatalogoRepository;
 import cl.duoc.api_cloud_native.entity.ItemCatalogo;
+import cl.duoc.api_cloud_native.kafka.EventoPublisher;
 import cl.duoc.api_cloud_native.messaging.CategoriaEventPublisher;
+import cl.duoc.api_cloud_native.revision.PrioridadRenombradaEvent;
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -21,10 +27,16 @@ public class CatalogoController {
 
     private final ItemCatalogoRepository catalogoRepository;
     private final CategoriaEventPublisher publisher;
+    private final EventoPublisher kafkaPublisher;
 
-    public CatalogoController(ItemCatalogoRepository catalogoRepository, CategoriaEventPublisher publisher) {
+    @Value("${mesatech.kafka.topic.prioridad}")
+    private String topicoPrioridad;
+
+    public CatalogoController(ItemCatalogoRepository catalogoRepository, CategoriaEventPublisher publisher,
+                              EventoPublisher kafkaPublisher) {
         this.catalogoRepository = catalogoRepository;
         this.publisher = publisher;
+        this.kafkaPublisher = kafkaPublisher;
     }
 
     @GetMapping
@@ -74,5 +86,47 @@ public class CatalogoController {
         response.put("fechaConsulta", java.time.LocalDateTime.now().toString());
         response.put("items", catalogoRepository.findAll());
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * EP3 · Cambiar el nombre de una prioridad (PUT /v1/catalogo/{id}).
+     * Guarda en rds-catalogo y origina el evento PRIORIDAD_RENOMBRADA (key = id de la prioridad).
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<?> renombrar(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        ItemCatalogo item = catalogoRepository.findById(id).orElse(null);
+        if (item == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Ítem no encontrado"));
+        }
+        if (!"PRIORIDAD".equals(item.getTipo())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Solo se pueden renombrar prioridades"));
+        }
+        String nuevo = body.get("nombre");
+        if (nuevo == null || nuevo.isBlank() || nuevo.length() > 50) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El nombre es obligatorio (máximo 50 caracteres)"));
+        }
+        String anterior = item.getNombre();
+        if (anterior.equals(nuevo)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El nombre no cambió"));
+        }
+
+        item.setNombre(nuevo);
+        catalogoRepository.save(item);
+        log.info("[RDS CATALOGO] Prioridad renombrada id={} '{}' -> '{}'", id, anterior, nuevo);
+
+        PrioridadRenombradaEvent evento = new PrioridadRenombradaEvent(
+                UUID.randomUUID().toString(), "PRIORIDAD_RENOMBRADA", Instant.now().toString(),
+                id, anterior, nuevo);
+        EventoPublisher.Envio envio = kafkaPublisher.publicar(topicoPrioridad, String.valueOf(id), evento.eventId(), evento);
+
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", id);
+        r.put("nombreAnterior", anterior);
+        r.put("nombre", nuevo);
+        r.put("eventId", evento.eventId());
+        r.put("eventoConfirmado", envio.confirmado());
+        r.put("particion", envio.particion());
+        r.put("offset", envio.offset());
+        return ResponseEntity.ok(r);
     }
 }

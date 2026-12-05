@@ -35,3 +35,32 @@ CREATE TABLE IF NOT EXISTS categoria_local (
 
 SHOW GRANTS FOR 'app_solicitudes'@'%';
 SHOW TABLES;
+
+-- ===== EP3 · Resultados de los consumidores Kafka de ms-solicitudes =====
+-- Hibernate tambien las crea con ddl-auto=update; se deja el script para documentar el modelo.
+CREATE TABLE IF NOT EXISTS atencion_solicitud (
+  id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+  event_id      VARCHAR(36) NOT NULL,
+  solicitud_id  BIGINT      NOT NULL,
+  prioridad     VARCHAR(50) NOT NULL,
+  tipo_atencion VARCHAR(20) NOT NULL,     -- PREFERENTE | NORMAL
+  ocurrido_en   DATETIME(6) NOT NULL,
+  procesado_en  DATETIME(6) NOT NULL,
+  particion     INT         NOT NULL,
+  offset_kafka  BIGINT      NOT NULL,
+  CONSTRAINT uk_atencion_event UNIQUE (event_id)
+);
+
+CREATE TABLE IF NOT EXISTS seguimiento_estado (
+  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+  event_id        VARCHAR(36) NOT NULL,
+  solicitud_id    BIGINT      NOT NULL,
+  estado_anterior VARCHAR(20) NOT NULL,
+  estado_nuevo    VARCHAR(20) NOT NULL,
+  resultado       VARCHAR(30) NOT NULL,   -- SALE_DE_ATENCION | CONTINUA_EN_SEGUIMIENTO
+  ocurrido_en     DATETIME(6) NOT NULL,
+  procesado_en    DATETIME(6) NOT NULL,
+  particion       INT         NOT NULL,
+  offset_kafka    BIGINT      NOT NULL,
+  CONSTRAINT uk_seguimiento_event UNIQUE (event_id)
+);

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- Log operativo para produccion: una linea JSON por evento (logs/operacion.jsonl) -->
+    <appender name="OPERACION_ARCHIVO" class="ch.qos.logback.core.FileAppender">
+        <file>${OPERACION_LOG_FILE:-logs/operacion.jsonl}</file>
+        <append>true</append>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="OPERACION" level="INFO" additivity="true">
+        <appender-ref ref="OPERACION_ARCHIVO"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

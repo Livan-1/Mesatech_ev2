@@ -30,6 +30,10 @@ public class BFFController {
     @org.springframework.beans.factory.annotation.Value("${CATEGORIAS_LOCALES_URL:http://localhost:8081/v1/categorias-locales}")
     private String CATEGORIAS_LOCALES_URL;
 
+    // EP3: resultados de seguimiento por Kafka (guardados en RDS Solicitudes)
+    @org.springframework.beans.factory.annotation.Value("${SEGUIMIENTO_URL:http://localhost:8081/v1/seguimiento}")
+    private String SEGUIMIENTO_URL;
+
     // 1. Endpoint que ya consumía tu React para comprobar sesión
     @GetMapping("/usuario")
     public ResponseEntity<?> obtenerUsuario(@AuthenticationPrincipal Jwt jwt) {
@@ -137,11 +141,38 @@ public class BFFController {
         }
     }
 
-        // 9. Version 2 del catalogo: agrega version y fecha de consulta (v1 se mantiene sin cambios)
+    // 9. Version 2 del catalogo: agrega version y fecha de consulta (v1 se mantiene sin cambios)
     @GetMapping("/v2/catalogo")
     public ResponseEntity<?> obtenerCatalogoV2() {
         try {
             Object response = restTemplate.getForObject(CATALOG_URL + "/v2/catalogo", Object.class);
+            return ResponseEntity.ok(response);
+        } catch (HttpStatusCodeException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());
+        }
+    }
+
+    // 10. EP3: renombrar una prioridad (Solo Administrador). Origina el evento PRIORIDAD_RENOMBRADA.
+    @PutMapping("/catalogo/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMINISTRADOR')")
+    public ResponseEntity<?> renombrarPrioridad(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            ResponseEntity<Object> response = restTemplate.exchange(CATALOG_URL + "/" + id, HttpMethod.PUT,
+                    new HttpEntity<>(body, headers), Object.class);
+            return ResponseEntity.status(response.getStatusCode()).body(response.getBody());
+        } catch (HttpStatusCodeException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());
+        }
+    }
+
+    // 11. EP3: seguimiento de una solicitud (atencion y estados) para Operador y Administrador
+    @GetMapping("/seguimiento/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_OPERADOR','ROLE_ADMINISTRADOR')")
+    public ResponseEntity<?> seguimiento(@PathVariable Long id) {
+        try {
+            Object response = restTemplate.getForObject(SEGUIMIENTO_URL + "/" + id, Object.class);
             return ResponseEntity.ok(response);
         } catch (HttpStatusCodeException ex) {
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());

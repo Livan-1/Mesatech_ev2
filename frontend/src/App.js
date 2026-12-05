@@ -115,6 +115,24 @@ function App() {
         }
     };
 
+    // Handler EP3: Renombrar una prioridad (Admin). Origina el evento Kafka PRIORIDAD_RENOMBRADA.
+    const handleRenombrarPrioridad = async (item) => {
+        const nuevo = window.prompt(`Nuevo nombre para la prioridad "${item.nombre}"`, item.nombre);
+        if (nuevo === null || nuevo === item.nombre) return;
+        try {
+            const token = await getAccessToken();
+            const res = await Axios.put(`${BFF_URL}/catalogo/${item.id}`,
+                { nombre: nuevo },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setErrorBackend("");
+            setMensaje(`Prioridad #${item.id} renombrada: "${item.nombre}" → "${nuevo}" (eventId ${res.data?.eventId || "-"})`);
+            cargarDatos();
+        } catch (err) {
+            setErrorBackend(err.response?.data?.error || "Error al renombrar la prioridad");
+        }
+    };
+
     // Handler: Agregar ítem al Catálogo (Admin)
     const handleAgregarCatalogo = async () => {
         if (!nuevoNombre.trim()) return;
@@ -257,7 +275,7 @@ function App() {
                                             <td>{s.usuarioSolicitante}</td>
                                             <td>{s.titulo}</td>
                                             <td>
-                                                <span className={`badge ${s.estado === 'RESUELTA' ? 'bg-success' : s.estado === 'EN_PROCESO' ? 'bg-warning text-dark' : 'bg-secondary'}`}>
+                                                <span className={`badge ${s.estado === 'RESUELTA' ? 'bg-success' : s.estado === 'CERRADA' ? 'bg-dark' : s.estado === 'EN_PROCESO' ? 'bg-warning text-dark' : 'bg-secondary'}`}>
                                                     {s.estado}
                                                 </span>
                                             </td>
@@ -272,7 +290,12 @@ function App() {
                                                         Finalizar (Resuelta)
                                                     </button>
                                                 )}
-                                                {s.estado === "RESUELTA" && <span className="text-muted small">Sin acciones</span>}
+                                                {(s.estado === "CREADA" || s.estado === "EN_PROCESO" || s.estado === "RESUELTA") && (
+                                                    <button onClick={() => handleCambiarEstado(s.id, "CERRADA")} className="btn btn-sm btn-outline-dark ms-1">
+                                                        Cerrar
+                                                    </button>
+                                                )}
+                                                {s.estado === "CERRADA" && <span className="text-muted small">Sin acciones</span>}
                                             </td>
                                         </tr>
                                     ))}
@@ -333,6 +356,7 @@ function App() {
                                             <th>Nombre</th>
                                             <th>Tipo</th>
                                             <th>Disponible en Solicitudes</th>
+                                            <th>Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -346,6 +370,13 @@ function App() {
                                                         : categoriasDisponibles.some(d => d.categoriaId === c.id)
                                                             ? <span className="badge bg-success">Sí</span>
                                                             : <span className="badge bg-warning text-dark">Pendiente</span>}
+                                                </td>
+                                                <td>
+                                                    {c.tipo === "PRIORIDAD" && (
+                                                        <button onClick={() => handleRenombrarPrioridad(c)} className="btn btn-sm btn-outline-primary">
+                                                            Renombrar
+                                                        </button>
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))}
